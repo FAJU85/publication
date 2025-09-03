@@ -1,0 +1,367 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Dr. Fahd Alfadda — Publications Dashboard (Enhanced)</title>
+
+  <!-- DataTables CSS -->
+  <link rel="stylesheet" href="https://cdn.datatables.net/1.13.4/css/jquery.dataTables.min.css"/>
+  <link rel="stylesheet" href="https://cdn.datatables.net/buttons/2.3.6/css/buttons.dataTables.min.css"/>
+  
+  <!-- Custom CSS -->
+  <link rel="stylesheet" href="styles.css"/>
+</head>
+<body>
+  <header class="container">
+    <h1>Dr. Fahd Alfadda — Publications Dashboard (2010–2025)</h1>
+  </header>
+
+  <main class="container">
+    <!-- CHART CARD -->
+    <section class="card" aria-labelledby="chart-title">
+      <h2 id="chart-title" style="text-align:center;color:var(--accent);margin:6px 0 12px;font-size:1.05rem">Publications by Year & Journal Quartile</h2>
+      <div class="chart-wrap">
+        <canvas id="pubChart" height="150" aria-label="Bar chart of publications per year by quartile" role="img"></canvas>
+        <div class="legend" aria-hidden="false" id="chartLegend">
+          <div class="item"><span class="swatch" style="background:#007bff"></span>Q1</div>
+          <div class="item"><span class="swatch" style="background:#28a745"></span>Q2</div>
+          <div class="item"><span class="swatch" style="background:#fd7e14"></span>Q3</div>
+          <div class="item"><span class="swatch" style="background:#6c757d"></span>Q4 / N/A</div>
+        </div>
+        <div style="text-align:center; margin-top:10px;">
+          <button id="downloadChartBtn" style="padding:6px 16px; border-radius:6px; background:var(--accent); color:#fff; border:none; font-size:0.97rem; cursor:pointer;">
+            Download Chart
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- CONTROLS & TABLE -->
+    <section class="card" aria-labelledby="table-title">
+      <div class="controls" role="region" aria-label="table controls">
+        <div class="controls-left">
+          <label for="yearFilter">Jump to Year:</label>
+          <select id="yearFilter" aria-label="Filter table by year">
+            <option value="">All Years</option>
+            <!-- years injected by JS -->
+          </select>
+
+          <label for="quartileFilter" style="margin-left:8px">Quartile:</label>
+          <select id="quartileFilter" aria-label="Filter by quartile">
+            <option value="">All</option>
+            <option value="Q1">Q1</option>
+            <option value="Q2">Q2</option>
+            <option value="Q3">Q3</option>
+            <option value="Q4">Q4</option>
+            <option value="N/A">N/A</option>
+          </select>
+        </div>
+      </div>
+
+      <h2 id="table-title" style="color:var(--accent);font-size:1.0rem;margin:8px 0">All Publications (2010–2025)</h2>
+
+      <div style="overflow:auto">
+        <table id="pubsTable" class="display" aria-describedby="table-title" style="width:100%">
+          <thead>
+            <tr>
+              <th>#</th>
+              <th>Title / Authors</th>
+              <th>Year</th>
+              <th>Details</th>
+              <th>Quartile</th>
+              <th>Impact Factor</th>
+            </tr>
+          </thead>
+          <tbody>
+            <!-- Rows injected by JS -->
+          </tbody>
+        </table>
+      </div>
+
+    </section>
+
+    <div class="footer">
+      Data sourced from institutional records and journal databases — Last updated: June 2025
+    </div>
+  </main>
+
+  <!-- Dependencies (CDN) -->
+  <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+  <script src="https://cdn.datatables.net/1.13.4/js/jquery.dataTables.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.7.1/jszip.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdfmake/0.2.7/pdfmake.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdfmake/0.2.7/vfs_fonts.js"></script>
+  <script src="https://cdn.datatables.net/buttons/2.3.6/js/dataTables.buttons.min.js"></script>
+  <script src="https://cdn.datatables.net/buttons/2.3.6/js/buttons.html5.min.js"></script>
+  <script src="https://cdn.datatables.net/buttons/2.3.6/js/buttons.print.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+  <!-- RSS Parser -->
+  <script src="https://cdn.jsdelivr.net/npm/rss-parser/dist/rss-parser.min.js"></script>
+  
+  <!-- Contentful -->
+  <script src="contentful-config.js"></script>
+  
+  <script>
+    const journalData = {
+      "Annals of Pharmacotherapy": { if: 3.7, q: "Q1" },
+      "International Journal of Women's Health": { if: 2.8, q: "Q2" },
+      "Journal of Diabetes and its Complications": { if: 3.8, q: "Q1" },
+      "Metabolites": { if: 4.2, q: "Q1" },
+      "BMC cancer": { if: 3.8, q: "Q2" },
+      "ACS omega": { if: 3.5, q: "Q2" },
+      "Saudi Pharmaceutical Journal": { if: 3.4, q: "Q1" },
+      "Biology": { if: 5.0, q: "Q1" },
+      "Proteomes": { if: 3.1, q: "Q2" },
+      "Frontiers in Molecular Biosciences": { if: 4.2, q: "Q1" },
+      "The Journal of Pharmacology and Experimental Therapeutics": { if: 4.4, q: "Q1" },
+      "International Journal of Molecular Sciences": { if: 5.6, q: "Q1" },
+      "Journal of Inflammation Research": { if: 4.0, q: "Q1" },
+      "Diagnostics": { if: 3.6, q: "Q1" },
+      "Antioxidants": { if: 6.0, q: "Q1" },
+      "Frontiers in Endocrinology": { if: 5.6, q: "Q1" },
+      "Current issues in molecular biology": { if: 3.5, q: "Q2" },
+      "BMC Endocrine Disorders": { if: 2.7, q: "Q3" },
+      "Frontiers in Nutrition": { if: 6.6, q: "Q1" },
+      "International Journal of General Medicine": { if: 2.6, q: "Q3" },
+      "Frontiers in medicine": { if: 5.1, q: "Q1" },
+      "Case Reports in Dentistry": { if: 1.3, q: "Q3" },
+      "Frontiers in Genetics": { if: 4.7, q: "Q1" },
+      "Cells": { if: 6.0, q: "Q1" },
+      "Primary Care Diabetes": { if: 3.5, q: "Q1" },
+      "Endoscopic ultrasound": { if: 4.2, q: "Q1" },
+      "Risk management and healthcare policy": { if: 2.8, q: "Q2" },
+      "Saudi Journal of Gastroenterology": { if: 2.8, q: "Q2" },
+      "Diabetes and Vascular Disease Research": { if: 3.3, q: "Q2" },
+      "Chemosphere": { if: 8.8, q: "Q1" },
+      "Proceedings of the National Academy of Sciences": { if: 11.1, q: "Q1" },
+      "Molecules": { if: 4.6, q: "Q1" },
+      "European Journal of Internal Medicine": { if: 5.5, q: "Q1" },
+      "Journal of Nature and Science of Medicine": { if: 1.2, q: "Q4" },
+      "Metabolomics": { if: 4.5, q: "Q1" },
+      "Environmental Research": { if: 7.5, q: "Q1" },
+      "European Journal of Pharmacology": { if: 5.0, q: "Q1" },
+      "Chemistry–An Asian Journal": { if: 4.6, q: "Q1" },
+      "Industrial Crops and Products": { if: 6.1, q: "Q1" },
+      "Medicine": { if: 1.6, q: "Q3" },
+      "Solar Energy": { if: 7.0, q: "Q1" },
+      "Cell death discovery": { if: 5.3, q: "Q1" },
+      "Scientific reports": { if: 4.6, q: "Q1" },
+      "Drug and Alcohol Dependence": { if: 6.0, q: "Q1" },
+      "BMC gastroenterology": { if: 2.9, q: "Q2" },
+      "Cryobiology": { if: 3.0, q: "Q2" },
+      "Saudi medical journal": { if: 1.8, q: "Q3" },
+      "Journal of Proteome Research": { if: 4.7, q: "Q1" },
+      "Open Chemistry": { if: 2.9, q: "Q2" },
+      "Endocrinology, Diabetes & Metabolism Case Reports": { if: 1.5, q: "Q4" },
+      "Journal of Diabetes": { if: 4.2, q: "Q1" },
+      "High-throughput": { if: 2.4, q: "Q2" },
+      "Archives of osteoporosis": { if: 3.8, q: "Q1" },
+      "Applied biochemistry and biotechnology": { if: 2.5, q: "Q2" },
+      "Mass spectrometry reviews": { if: 8.0, q: "Q1" },
+      "Carcinogenesis": { if: 5.6, q: "Q1" },
+      "Experimental cell research": { if: 4.0, q: "Q1" },
+      "Innovation": { if: 3.2, q: "Q2" },
+      "Genet Mol Res": { if: 0.8, q: "Q4" },
+      "Experimental Biology and Medicine": { if: 2.6, q: "Q2" },
+      "Journal of Analytical Toxicology": { if: 3.2, q: "Q1" },
+      "PloS one": { if: 3.7, q: "Q1" },
+      "BioMed research international": { if: 2.7, q: "Q2" },
+      "BMC medical genetics": { if: 2.8, q: "Q2" },
+      "obesity reviews": { if: 10.8, q: "Q1" },
+      "British medical bulletin": { if: 7.0, q: "Q1" },
+      "Therapeutic advances in gastroenterology": { if: 4.5, q: "Q1" },
+      "Middle East African Journal of Ophthalmology": { if: 1.1, q: "Q4" },
+      "Diabetes, Obesity and Metabolism": { if: 6.6, q: "Q1" },
+      "Nutrients": { if: 6.0, q: "Q1" },
+      "Obesity": { if: 5.0, q: "Q1" },
+      "Journal of Alzheimer's Disease": { if: 5.3, q: "Q1" },
+      "Nature communications": { if: 16.6, q: "Q1" },
+      "Analytical and bioanalytical chemistry": { if: 4.0, q: "Q1" },
+      "International Journal of Endocrinology": { if: 2.5, q: "Q2" },
+      "Journal of Mass Spectrometry": { if: 2.5, q: "Q2" },
+      "Pakistan Journal of Medical Sciences": { if: 1.3, q: "Q4" },
+      "European Thyroid Journal": { if: 4.0, q: "Q1" },
+      "Diabetes, Metabolic Syndrome and Obesity": { if: 3.0, q: "Q2" },
+      "U.S. Patent Application": { if: "N/A", q: "N/A" },
+      "Electrophoresis": { if: 3.5, q: "Q1" },
+      "Molecules and cells": { if: 4.2, q: "Q1" },
+      "Science of Advanced Materials": { if: 1.5, q: "Q3" },
+      "Journal of Diabetes & Metabolic Disorders": { if: 3.5, q: "Q1" },
+      "Journal of Pharmaceutical and Biomedical Analysis": { if: 4.6, q: "Q1" },
+      "Toxicology and Applied Pharmacology": { if: 4.5, q: "Q1" },
+      "BMC Pharmacology and Toxicology": { if: 3.0, q: "Q2" },
+      "Liver International": { if: 7.8, q: "Q1" },
+      "Diabetes": { if: 9.3, q: "Q1" },
+      "Saudi Journal of Medicine & Medical Sciences": { if: 1.4, q: "Q4" },
+      "Activity-Based Proteomics: Methods and Protocols": { if: "N/A", q: "N/A" }
+    };
+
+    /* ===== Utility function to get journal meta data ===== */
+    function getJournalMeta(details) {
+      if(!details) return { q: "N/A", if: "N/A" };
+      const txt = details.toLowerCase();
+      for (const [journal, meta] of Object.entries(journalData)) {
+        if(txt.includes(journal.toLowerCase())) {
+          return meta;
+        }
+      }
+      return { q: "N/A", if: "N/A" };
+    }
+
+    /* ===== Initialize page with Contentful data ===== */
+    (async function init() {
+      const tbody = document.querySelector("#pubsTable tbody");
+      tbody.innerHTML = '<tr><td colspan="6" style="text-align:center">Loading publications...</td></tr>';
+      
+      let publications = [];
+      
+      try {
+        // Try Contentful first
+        const contentfulData = await getPublicationsFromContentful();
+        if (contentfulData) {
+          publications = contentfulData;
+        } else {
+          // Fallback to RSS if Contentful fails
+          const response = await fetch('https://pubmed.ncbi.nlm.nih.gov/rss/search/1TUbR4JfRTvVr--yLc3e-fLaaje88-62ncSHto0_6DuWDDdkGJ/?limit=100');
+          const text = await response.text();
+          const parser = new DOMParser();
+          const doc = parser.parseFromString(text, 'text/xml');
+          
+          const items = doc.querySelectorAll('item');
+          items.forEach(item => {
+            const pub = {
+              year: new Date(item.querySelector('pubDate').textContent).getFullYear(),
+              title: item.querySelector('title').textContent,
+              details: item.querySelector('description').textContent
+            };
+            publications.push(pub);
+          });
+        }
+      } catch (error) {
+        console.error('Error fetching data:', error);
+        // Fallback data in case API fails
+        publications = [{
+          year: 2023,
+          title: "Example Publication",
+          details: "Author1, Author2. Journal Name. 2023"
+        }];
+      }
+
+      // Clear loading message and initialize table
+      tbody.innerHTML = '';
+      
+      // Initialize DataTable first
+      const table = $('#pubsTable').DataTable({
+        data: publications,
+        columns: [
+          { 
+            data: null,
+            render: (data, type, row, meta) => meta.row + 1 
+          },
+          { data: 'title' },
+          { data: 'year' },
+          { data: 'details' },
+          { 
+            data: null,
+            render: (data) => getJournalMeta(data.details).q 
+          },
+          { 
+            data: null,
+            render: (data) => getJournalMeta(data.details).if 
+          }
+        ],
+        order: [[2, 'desc']],
+        pageLength: 15,
+        dom: 'Bfrtip',
+        buttons: ['copy', 'csv', 'excel', 'pdf', 'print']
+      });
+
+      // Filter functionality
+      $('#yearFilter, #quartileFilter').on('change', function() {
+        const year = $('#yearFilter').val();
+        const quartile = $('#quartileFilter').val();
+        
+        $.fn.dataTable.ext.search = [];
+        $.fn.dataTable.ext.search.push((settings, data) => {
+          if (!year && !quartile) return true;
+          
+          const rowYear = data[2]; // Year is in the third column
+          const rowQuartile = data[4]; // Quartile is in the fifth column
+          
+          const yearMatch = !year || rowYear === year;
+          const quartileMatch = !quartile || rowQuartile === quartile;
+          
+          return yearMatch && quartileMatch;
+        });
+        
+        table.draw();
+      });
+
+      // Generate year options
+      const years = [...new Set(publications.map(p => p.year))].sort().reverse();
+      const yearFilter = document.getElementById('yearFilter');
+      yearFilter.innerHTML = '<option value="">All Years</option>' + 
+        years.map(y => `<option value="${y}">${y}</option>`).join('');
+
+      // Initialize chart
+      const chartData = years.map(year => ({
+        year,
+        Q1: publications.filter(p => p.year === year && getJournalMeta(p.details).q === 'Q1').length,
+        Q2: publications.filter(p => p.year === year && getJournalMeta(p.details).q === 'Q2').length,
+        Q3: publications.filter(p => p.year === year && getJournalMeta(p.details).q === 'Q3').length,
+        Q4: publications.filter(p => p.year === year && getJournalMeta(p.details).q === 'Q4').length
+      }));
+
+      const ctx = document.getElementById('pubChart').getContext('2d');
+      new Chart(ctx, {
+        type: 'bar',
+        data: {
+          labels: years,
+          datasets: [
+            {
+              label: 'Q1',
+              data: chartData.map(d => d.Q1),
+              backgroundColor: '#007bff'
+            },
+            {
+              label: 'Q2',
+              data: chartData.map(d => d.Q2),
+              backgroundColor: '#28a745'
+            },
+            {
+              label: 'Q3',
+              data: chartData.map(d => d.Q3),
+              backgroundColor: '#fd7e14'
+            },
+            {
+              label: 'Q4',
+              data: chartData.map(d => d.Q4),
+              backgroundColor: '#6c757d'
+            }
+          ]
+        },
+        options: {
+          responsive: true,
+          scales: {
+            x: { stacked: true },
+            y: { stacked: true }
+          }
+        }
+      });
+    })();
+
+    /* ===== small helper to escape HTML when injecting text nodes ===== */
+    function escapeHtml(str){
+      if(!str) return "";
+      return String(str)
+        .replace(/&/g,"&amp;")
+        .replace(/</g,"<")
+        .replace(/>/g,">")
+        .replace(/"/g,"&quot;")
+        .replace(/'/g,"&#039;");
+    }
+  </script>
+</body>
+</html>
